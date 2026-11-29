@@ -1,37 +1,79 @@
 # Feijoada do Freitas — Sistema de Gestão
 
-Painel administrativo responsivo para cadastrar e acompanhar pedidos, entregas/retiradas e pagamentos. Interface em português, com persistência no Supabase e publicação preparada para Vercel.
+Aplicação web administrativa para gerenciar pedidos, clientes, entregas/retiradas e pagamentos da Feijoada do Freitas. A interface Next.js é responsiva, está em português brasileiro e usa o Supabase/PostgreSQL para persistência.
 
-## O que já está implementado
-- Login administrativo com sessão segura em cookie HttpOnly e troca obrigatória da senha inicial.
-- Painel geral com indicadores e visualizações calculadas a partir dos pedidos salvos.
-- Cadastro, edição, busca, filtros, consulta e exclusão de pedidos.
-- Controle de entregas, retiradas e presentes, com filtro por data prevista.
-- Resumo financeiro por forma e situação de pagamento.
-- Layout responsivo para desktop, tablet e celular.
+## Funcionalidades implementadas
 
-## Configuração
-1. Crie um projeto no Supabase e execute [`supabase/schema.sql`](supabase/schema.sql) no SQL Editor.
-2. Configure as variáveis abaixo no ambiente local ou nas configurações do projeto Vercel:
-   - `SUPABASE_URL`: URL do projeto.
-   - `SUPABASE_SERVICE_ROLE_KEY`: chave de serviço secreta (somente servidor; nunca use `NEXT_PUBLIC_`).
-   - `SESSION_SECRET`: segredo aleatório com no mínimo 32 caracteres.
-   - `ADMIN_USERNAME`: nome de usuário inicial (padrão `admin`).
-   - `ADMIN_INITIAL_PASSWORD`: senha temporária inicial.
-3. Instale e execute:
+- Login administrativo, sessão em cookie `HttpOnly` e troca obrigatória da senha inicial.
+- Painel com indicadores, gráfico de faturamento, situação dos pedidos e pedidos recentes, alimentados pelos pedidos consultados no Supabase.
+- Cadastro e edição de pedidos, cálculo automático do total a partir da quantidade e do valor unitário, pesquisa por cliente e filtros de pagamento, conferência e data prevista.
+- Visualização dos pedidos, exclusão com confirmação e estados coloridos.
+- Organização de pedidos ativos por entrega, retirada e presente, com filtro por data prevista.
+- Resumo financeiro de pedidos ativos e pagos, incluindo totais por Pix e dinheiro.
+- Layout responsivo e cabeçalhos básicos de segurança.
+
+Pedidos cancelados são excluídos dos totais ativos e da lista de entregas. O código não inclui dados fictícios ou registros de clientes.
+
+## Requisitos
+
+- Node.js compatível com Next.js 14 e npm.
+- Projeto Supabase configurado com o schema deste repositório.
+- Variáveis de ambiente locais ou configuradas no projeto Vercel.
+
+## Configuração do Supabase
+
+1. Crie um projeto no Supabase.
+2. Execute o conteúdo de [`supabase/schema.sql`](supabase/schema.sql) no SQL Editor.
+3. Obtenha a URL e a chave `service_role` nas configurações de API do projeto.
+
+> Se o banco já contém uma tabela `orders` ou registros anteriores, faça um backup e verifique seu schema antes de executar. `CREATE TABLE IF NOT EXISTS` não transforma automaticamente uma tabela preexistente. Não substitua nem apague pedidos existentes; adapte o schema com uma migração revisada quando necessário.
+
+A chave `service_role` tem privilégios elevados: use-a somente no servidor. Nunca a inclua no navegador, em variável `NEXT_PUBLIC_` ou em commits.
+
+## Variáveis de ambiente
+
+Copie `.env.example` para `.env.local` e informe valores privados:
+
+| Variável | Descrição |
+|---|---|
+| `SUPABASE_URL` | URL do projeto Supabase. |
+| `SUPABASE_SERVICE_ROLE_KEY` | Chave de serviço secreta, usada apenas pelas APIs do servidor. |
+| `SESSION_SECRET` | Segredo aleatório de pelo menos 32 caracteres. |
+| `ADMIN_USERNAME` | Usuário inicial (padrão: `admin`). |
+| `ADMIN_INITIAL_PASSWORD` | Senha temporária do primeiro acesso. |
+
+A conta inicial só é criada no primeiro login válido se ainda não existir usuário administrador no banco. Após o primeiro acesso, o sistema exige senha nova com no mínimo 8 caracteres. Remova `ADMIN_INITIAL_PASSWORD` do ambiente de produção depois de validar a troca.
+
+## Executar localmente
 
 ```bash
 npm install
 npm run dev
 ```
 
-Acesse `http://localhost:3000`. A conta inicial é criada no primeiro login válido e será solicitado alterar a senha para uma senha de no mínimo 8 caracteres. Após confirmar o acesso, remova `ADMIN_INITIAL_PASSWORD` do ambiente de produção. Para publicar, importe o repositório na Vercel, configure as mesmas variáveis no escopo Production e faça o deploy.
+Abra `http://localhost:3000`. Para compilar e executar em modo de produção local:
 
-## Segurança e dados
-- A chave privilegiada do Supabase só é usada nas rotas do servidor. Não exponha credenciais em código, commits ou no navegador.
-- O schema é novo; se já existir uma tabela `orders` com formato diferente, faça backup e adapte cuidadosamente as colunas antes de executar a migração. Não sobrescreva dados preexistentes.
-- Configure backups privados e restrinja acesso ao projeto Supabase e Vercel. Arquivos `.env.local` e `importacao_inicial_local.json` estão ignorados pelo Git.
-- A aplicação está preparada para um único administrador. Não oferece autenticação de dois fatores.
+```bash
+npm run build
+npm start
+```
 
-## Importação de dados
-Não há arquivo de dados de clientes incluído. Importe dados existentes somente após validar o mapeamento e fazer backup do banco. Nunca publique informações pessoais de clientes.
+## Publicar na Vercel
+
+1. Importe `TarsoRondon/Feijoada-Freitas` na Vercel usando a branch `copilot/paineis-feijoada` para validar a implementação.
+2. Configure as variáveis de ambiente no escopo Production (e Preview, se necessário).
+3. Confira se o schema do Supabase foi aplicado com segurança e faça o deploy.
+4. Teste login, troca de senha e operações com pedidos antes de usar dados reais.
+
+A aplicação depende da configuração do proprietário no Supabase e Vercel; o código não fica publicamente operacional até essas etapas serem concluídas.
+
+## Dados anteriores e privacidade
+
+Não há arquivo de importação de pedidos anteriores incluído nesta branch. Não invente nem publique dados de clientes. Se houver um arquivo local privado, valide seu formato, faça backup e importe apenas depois de preparar e conferir o mapeamento para a tabela `orders`. Arquivos `.env*` (exceto `.env.example`) e `importacao_inicial_local.json` estão excluídos pelo `.gitignore`.
+
+## Limitações e segurança
+
+- Esta versão atende um único administrador e não implementa 2FA.
+- A confirmação da senha é validação, não autenticação multifator.
+- A conexão usa a chave Supabase de serviço somente nas APIs de servidor; proteja as variáveis do projeto e limite o acesso administrativo.
+- Ainda é necessário configurar manualmente o Supabase/Vercel e testar as credenciais e o schema reais. Não foi possível executar build ou testes de integração contra serviços externos neste ambiente.
