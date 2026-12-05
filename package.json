@@ -1,7 +1,21 @@
 {
-  "name": "feijoada-freitas",
-  "version": "1.0.0",
+  "name": "feijoada-do-freitas",
+  "version": "2.0.0",
   "private": true,
-  "scripts": { "dev": "next dev", "build": "next build", "start": "next start" },
-  "dependencies": { "@supabase/supabase-js": "^2.49.1", "bcryptjs": "^2.4.3", "jose": "^5.9.6", "next": "14.2.25", "react": "^18.3.1", "react-dom": "^18.3.1" }
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "import:orders": "node importar-pedidos.mjs"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "^2.49.1",
+    "bcryptjs": "^2.4.3",
+    "cookie": "^0.6.0",
+    "jose": "^5.9.6",
+    "next": "^14.2.25",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "dotenv": "^16.4.7"
+  }
 }

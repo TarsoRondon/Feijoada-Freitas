@@ -1,5 +1,10 @@
-node_modules
-.next
+node_modules/
+.next/
+.vercel/
 .env*
 !.env.example
-importacao_inicial_local.json
+.DS_Store
+npm-debug.log*
+# Dados de clientes e banco local NUNCA vão para o GitHub
+data/
+dados-privados/
