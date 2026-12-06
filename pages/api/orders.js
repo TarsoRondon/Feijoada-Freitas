@@ -1,39 +1,54 @@
-import { db, requireAdmin, message } from '../../lib/server';
-const fields = ['customer_name','phone','quantity','unit_price','total','modality','payment_method','payment_status','conference_status','order_date','due_date','notes'];
-function clean(body = {}) {
-  const value = Object.fromEntries(fields.map(key => [key, body[key] ?? null]));
-  value.customer_name = String(value.customer_name || '').trim();
-  value.quantity = Number(value.quantity); value.unit_price = Number(value.unit_price); value.total = Number(value.total);
-  if (!value.customer_name || !Number.isInteger(value.quantity) || value.quantity < 1 || !Number.isFinite(value.total) || value.total < 0 || !Number.isFinite(value.unit_price) || value.unit_price < 0) throw new Error('Confira o nome, a quantidade e os valores do pedido.');
-  if (!['Entrega','Retirada','Presente'].includes(value.modality)) throw new Error('Selecione uma modalidade válida.');
-  if (!['Pix','Dinheiro'].includes(value.payment_method)) throw new Error('Selecione uma forma de pagamento válida.');
-  if (!['Pago','Pendente'].includes(value.payment_status) || !['A conferir','Verificado','Cancelado'].includes(value.conference_status)) throw new Error('Selecione situações válidas.');
-  value.phone = value.phone || null; value.notes = value.notes || null; value.due_date = value.due_date || null;
-  return value;
+import { requireAuth, listOrders, createOrder, updateOrder, removeOrder } from '../../lib/server';
+
+const allowedTypes = ['Entrega', 'Retirada', 'Presente'];
+const allowedStatus = ['A conferir', 'Verificado', 'Cancelado'];
+const allowedPayment = ['Pago', 'Pendente'];
+const allowedMethods = ['', 'Pix', 'Dinheiro'];
+const isDate = v => v === '' || v == null || /^\d{4}-\d{2}-\d{2}$/.test(v);
+
+function validate(input) {
+  if (!input || typeof input.name !== 'string' || !input.name.trim()) return 'Informe o nome do cliente.';
+  if (input.name.trim().length > 100) return 'O nome do cliente é longo demais.';
+  if (!Number.isInteger(Number(input.qty)) || Number(input.qty) < 1) return 'A quantidade deve ser pelo menos 1.';
+  if (!allowedTypes.includes(input.type)) return 'Selecione uma modalidade válida.';
+  if (!allowedStatus.includes(input.status)) return 'Selecione uma situação de conferência válida.';
+  if (!allowedPayment.includes(input.payment)) return 'Selecione uma situação de pagamento válida.';
+  if (!allowedMethods.includes(input.paymentMethod ?? '')) return 'Selecione uma forma de pagamento válida.';
+  if (input.value !== null && input.value !== '' && input.value !== undefined &&
+      (!Number.isFinite(Number(input.value)) || Number(input.value) < 0)) return 'Informe um valor válido.';
+  if (!isDate(input.orderDate) || !isDate(input.deliveryDate)) return 'Data inválida.';
+  return null;
 }
+
 export default async function handler(req, res) {
-  const admin = await requireAdmin(req, res); if (!admin) return;
+  const session = await requireAuth(req, res);
+  if (!session) return;
   try {
-    const client = db();
-    if (req.method === 'GET') {
-      const { data, error } = await client.from('orders').select('*').order('created_at', { ascending: false });
-      if (error) throw error; return res.status(200).json(data || []);
-    }
+    if (req.method === 'GET') return res.json(await listOrders());
+
     if (req.method === 'POST') {
-      let order; try { order = clean(req.body); } catch (e) { return res.status(400).json({ error: message(e) }); }
-      const { data, error } = await client.from('orders').insert(order).select('*').single();
-      if (error) throw error; return res.status(201).json(data);
+      const error = validate(req.body);
+      if (error) return res.status(400).json({ error });
+      return res.status(201).json(await createOrder(req.body));
     }
     if (req.method === 'PUT') {
-      const { id } = req.body || {}; if (!id) return res.status(400).json({ error: 'Pedido inválido.' });
-      let order; try { order = clean(req.body); } catch (e) { return res.status(400).json({ error: message(e) }); }
-      const { data, error } = await client.from('orders').update({ ...order, updated_at: new Date().toISOString() }).eq('id', id).select('*').single();
-      if (error) throw error; return res.status(200).json(data);
+      const error = validate(req.body);
+      if (error) return res.status(400).json({ error });
+      const id = Number(req.body.id);
+      if (!Number.isFinite(id)) return res.status(400).json({ error: 'ID inválido.' });
+      const saved = await updateOrder(id, req.body);
+      if (!saved) return res.status(404).json({ error: 'Pedido não encontrado.' });
+      return res.json(saved);
     }
     if (req.method === 'DELETE') {
-      const id = req.query.id; if (!id) return res.status(400).json({ error: 'Pedido inválido.' });
-      const { error } = await client.from('orders').delete().eq('id', id); if (error) throw error; return res.status(204).end();
+      const id = Number(req.query.id);
+      if (!Number.isFinite(id)) return res.status(400).json({ error: 'ID inválido.' });
+      await removeOrder(id);
+      return res.json({ ok: true });
     }
-    res.setHeader('Allow', 'GET, POST, PUT, DELETE'); return res.status(405).end();
-  } catch (error) { return res.status(500).json({ error: message(error) }); }
+    return res.status(405).json({ error: 'Método não permitido.' });
+  } catch (error) {
+    console.error(error);
+    return res.status(500).json({ error: 'Não foi possível acessar os pedidos. Confira o banco de dados.' });
+  }
 }
