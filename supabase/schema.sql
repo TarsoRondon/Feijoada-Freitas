@@ -31,6 +31,8 @@ create table if not exists public.orders (
   due_date          date,
   orientation       text,
   notes             text,
+  delivered         boolean     not null default false,
+  delivered_at      timestamptz,
   created_at        timestamptz not null default now(),
   updated_at        timestamptz not null default now()
 );
@@ -65,7 +67,8 @@ select
   coalesce(sum(quantity)  filter (where conference_status <> 'Cancelado'), 0) as unidades_ativas,
   coalesce(sum(total)     filter (where conference_status <> 'Cancelado'), 0) as faturamento_ativo,
   coalesce(sum(total)     filter (where conference_status <> 'Cancelado' and payment_status = 'Pago'), 0)     as recebido,
-  coalesce(sum(total)     filter (where conference_status <> 'Cancelado' and payment_status = 'Pendente'), 0) as a_receber
+  coalesce(sum(total)     filter (where conference_status <> 'Cancelado' and payment_status = 'Pendente'), 0) as a_receber,
+  count(*) filter (where conference_status <> 'Cancelado' and delivered)      as pedidos_entregues
 from public.orders;
 
 -- Segurança -------------------------------------------------------------------

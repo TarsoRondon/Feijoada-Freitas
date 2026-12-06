@@ -16,6 +16,7 @@ function validate(input) {
   if (!allowedMethods.includes(input.paymentMethod ?? '')) return 'Selecione uma forma de pagamento válida.';
   if (input.value !== null && input.value !== '' && input.value !== undefined &&
       (!Number.isFinite(Number(input.value)) || Number(input.value) < 0)) return 'Informe um valor válido.';
+  if (input.delivered !== undefined && typeof input.delivered !== 'boolean') return 'Situação de entrega inválida.';
   if (!isDate(input.orderDate) || !isDate(input.deliveryDate)) return 'Data inválida.';
   return null;
 }
