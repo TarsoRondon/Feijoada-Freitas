@@ -1,7 +1,7 @@
 import bcrypt from 'bcryptjs';
 import {
   getAdmin, createSession, cookieOptions,
-  clientIp, isLockedOut, recordFailure, clearFailures, LOCKOUT_MESSAGE,
+  clientIp, isLockedOut, recordFailure, clearFailures, LOCKOUT_MESSAGE, ConfigError,
 } from '../../../lib/server';
 
 export default async function handler(req, res) {
@@ -24,6 +24,8 @@ export default async function handler(req, res) {
     return res.json({ ok: true, mustChangePassword: admin.must_change_password });
   } catch (error) {
     console.error(error);
-    return res.status(500).json({ error: 'Falha ao autenticar. Confira a configuração do servidor.' });
+    if (error instanceof ConfigError) return res.status(500).json({ error: error.message });
+    const code = error?.code || error?.status;
+    return res.status(500).json({ error: 'Falha ao acessar o banco de dados' + (code ? ` (código ${code})` : '') + '. Confira as variáveis do Supabase na Vercel.' });
   }
 }
